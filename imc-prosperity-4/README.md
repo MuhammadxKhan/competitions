@@ -1,36 +1,82 @@
-# IMC Prosperity 4 Round 5 Relative-Value Strategy
+# IMC Prosperity 4 — Relative-Value Trading
 
-Python trading strategy developed for IMC Prosperity 4 Round 5, contributing to a top 1% global team score.
+**Competition:** IMC Prosperity 4, Round 5  
+**Result:** Top 15 globally out of 22,000+ teams *(verify against official results)*  
+**Language:** Python
 
-The strategy uses a static relative-value approach across related product families. Instead of forecasting each asset independently, it estimates a family-level fair value, compares each product’s current mid-price against its normal offset from that family mean, and trades when the residual deviation becomes large enough.
+## Overview
 
+A cross-sectional relative-value trading strategy developed for IMC Prosperity 4.
+
+The strategy operates across ten product families, each containing five related instruments. Rather than forecasting each instrument independently, it estimates a family-level reference price and applies static instrument-specific adjustments to identify relative price deviations.
+
+Positions are established when these deviations exceed product-specific entry thresholds.
+
+## Strategy
+
+For instrument \(i\) in family \(g\), the reference price is:
+
+\[
+M_{g,t}=\frac{1}{5}\sum_{j\in g}P_{j,t}
+\]
+
+\[
+FV_{i,t}=M_{g,t}+\alpha_i
+\]
+
+\[
+r_{i,t}=P_{i,t}-FV_{i,t}
+\]
+
+where:
+
+- \(P_{i,t}\) is the instrument mid-price
+- \(M_{g,t}\) is the equal-weighted family mid-price
+- \(\alpha_i\) is a static instrument-specific offset
+- \(r_{i,t}\) is the relative-value residual
+
+The strategy targets short positions when residuals exceed positive thresholds and long positions when they fall below negative thresholds.
+
+Positions are constrained to \(\pm 10\) units per instrument. Existing inventory is retained while the signal remains inside its entry threshold.
+
+## Implementation
+
+- 10 product families and 50 instruments
+- 50 static fair-value offsets
+- 44 actively traded instruments
+- Product-specific residual entry thresholds
+- Family-level order-book validation
+- Position-target execution against visible liquidity
+
+The offsets are centred within each family, preserving the equal-weighted family reference as the average adjusted fair value.
+
+## Research
+
+Supporting research uses the supplied Round 5 order-book data to investigate:
+
+- Family-level price relationships
+- Residual distributions and stability
+- Calibration and threshold sensitivity
+- Alternative reference-price construction
+- Execution costs and visible liquidity
+- Inventory sizing and exit policies
+
+Alternative implementations are evaluated separately from the original competition submission.
+
+## Limitations
+
+The strategy relies on sufficiently stable cross-sectional relationships and static instrument-specific offsets.
+
+Its binary position-targeting mechanism does not continuously scale exposure with signal strength. Execution consumes visible liquidity without an explicit fair-value-based price boundary, meaning theoretical signal edge may not survive execution.
+
+The supplied market data does not provide participant-level trade attribution or usable strategy PnL. Consequently, offline execution experiments should not be interpreted as historical realised performance.
+
+## Repository Structure
+
+- `src/trader.py` — Original competition implementation.
+- `docs/strategy_notes.md` — Methodology, calibration assumptions and limitations.
+- `research/round5_analysis.ipynb` — Supporting quantitative analysis.
+- `tests/test_trader.py` — Strategy invariants and implementation tests.
+- 
 <img width="806" height="468" alt="image" src="https://github.com/user-attachments/assets/bd931e99-6a23-494d-99cc-7ac9c5f30f3e" />
 
-## Strategy Overview
-
-The Round 5 products were structured into related families of five instruments. The strategy treats the common movement of each family as mostly noise and focuses on relative mispricing between members of the same family.
-
-For each family:
-
-1. Compute the mid-price of every product from the best bid and best ask.
-2. Skip the entire family if any product book is missing or one side of the order book is unavailable.
-3. Estimate the family-level mid-price.
-4. Estimate each product’s fair value as:
-
-```python
-fair_value = family_mid + product_offset
-residual = current_mid - fair_value
-```
-
-5. If the residual is above the product’s threshold, the product is treated as expensive and the strategy shorts it.
-6. If the residual is below the negative threshold, the product is treated as cheap and the strategy buys it.
-7. If the residual is inside the threshold band, the strategy keeps the existing inventory rather than forcing a flat exit.
-
-## Technical Highlights
-
-- Implemented a static relative-value model across 10 product families, each containing five related instruments.
-- Used calibrated product-specific fair-value offsets rather than a live EMA, after validation showed that adaptive offsets moved toward bad prices and weakened the signal.
-- Applied product-specific residual thresholds to trade only instruments with positive validation contribution.
-- Skipped incomplete product families to avoid biased family-average estimates when order-book data was missing.
-- Converted residual signals into target long/short positions under a fixed ±10 position limit.
-- Generated executable orders by crossing visible asks when buying and visible bids when selling.
