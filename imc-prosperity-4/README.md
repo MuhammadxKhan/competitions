@@ -14,7 +14,7 @@ Positions are established when these deviations exceed product-specific entry th
 
 ## Strategy
 
-For instrument \(i\) in family \(g\), the reference price is:
+For instrument $$i$$ in family $$g$$, the reference price is:
 
 $$
 M_{g,t}=\frac{1}{5}\sum_{j\in g}P_{j,t}
