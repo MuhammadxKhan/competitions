@@ -1,7 +1,9 @@
-
 import random
 import time
+import logging
 from itertools import combinations
+
+_LOG = logging.getLogger(__name__)
 
 try:
     import eval7
@@ -23,10 +25,7 @@ _FULL_DECK = [r + s for r in RANKS for s in SUITS]
 _CARD_CACHE = {c: eval7.Card(c) for c in _FULL_DECK} if _HAS_EVAL7 else {}
 _RNG = random.Random(20260605)
 
-# MC budget. The wall-clock deadline is the hard safety cap (measured in real
-# seconds, so it is safe regardless of the 0.5-CPU sandbox); the number of sims
-# completed auto-scales to available compute. ~0.55s leaves a >3x margin
-# under the 2s limit, and the deadline binds before max-sims on a slow core.
+# MC budget. Simulation count is capped by available wall-clock time.
 _MC_DEADLINE = 0.44
 _MC_MAXSIMS = 2200
 
@@ -202,11 +201,11 @@ class _OppStats:
     def n(self):
         return self.acts
     def fold_rate(self):
-        return self.folds / self.acts if self.acts else 0.45
+        return (self.folds + 4.5) / (self.acts + 10.0)
     def aggr_freq(self):
-        return self.raises / self.acts if self.acts else 0.15
+        return (self.raises + 1.5) / (self.acts + 10.0)
     def fold_to_bet(self):
-        return self.fold_to_aggr / self.faced_aggr if self.faced_aggr >= 4 else 0.5
+        return (self.fold_to_aggr + 4.0) / (self.faced_aggr + 8.0)
     def looseness(self):
         if self.acts < 8:
             return 1.0
@@ -405,38 +404,40 @@ def _pair_tier(hero, board):
 
 
 def _draw_profile(hero, board):
+    if len(board or []) >= 5:
+        return {"flush_draw": False, "open_ender": False, "gutshot": False, "two_over": False}
     cards = list(hero or []) + list(board or [])
     vals = [_RANK_VAL.get(c[0], 2) for c in cards if isinstance(c, str) and c]
     suits = [c[1] for c in cards if isinstance(c, str) and len(c) > 1]
     hero_suits = [c[1] for c in hero if isinstance(c, str) and len(c) > 1]
     hero_vals = [_RANK_VAL.get(c[0], 2) for c in hero if isinstance(c, str) and c]
     board_vals = [_RANK_VAL.get(c[0], 2) for c in board if isinstance(c, str) and c]
-    flush_draw = False
     suit_counts = {}
     for s in suits:
         suit_counts[s] = suit_counts.get(s, 0) + 1
-    for s, cnt in suit_counts.items():
-        if cnt == 4 and s in hero_suits:
-            flush_draw = True
+    flush_draw = max(suit_counts.values(), default=0) < 5 and any(
+        cnt == 4 and s in hero_suits for s, cnt in suit_counts.items())
     ranks = set(vals)
     if 14 in ranks:
         ranks.add(1)
-    open_ender = gutshot = False
+    missing_ranks = set()
+    straight = False
     for start in range(1, 11):
-        w = {start, start + 1, start + 2, start + 3, start + 4}
+        w = set(range(start, start + 5))
         have = len(w & ranks)
+        if have == 5:
+            straight = True
+            break
         if have == 4:
-            missing = list(w - ranks)[0]
-            if missing == start or missing == start + 4:
-                open_ender = True
-            else:
-                gutshot = True
-        elif have == 5:
-            open_ender = True
-    two_over = bool(board_vals and len(hero_vals) == 2 and min(hero_vals) > max(board_vals))
+            missing = next(iter(w - ranks))
+            missing_ranks.add(14 if missing == 1 else missing)
+    open_ender = not straight and len(missing_ranks) >= 2
+    gutshot = not straight and len(missing_ranks) == 1
+    two_over = bool(board_vals and len(hero_vals) == 2
+                    and hero_vals[0] != hero_vals[1] and min(hero_vals) > max(board_vals))
     return {"flush_draw": flush_draw, "open_ender": open_ender, "gutshot": gutshot, "two_over": two_over}
-
-
+    
+    
 def _board_texture(board):
     vals = [_RANK_VAL.get(c[0], 2) for c in board if isinstance(c, str) and c]
     suits = [c[1] for c in board if isinstance(c, str) and len(c) > 1]
@@ -488,79 +489,84 @@ def _fallback_equity(hero, board, n_opp):
 # Range-aware Monte-Carlo equity
 # ---------------------------------------------------------------------------
 
+def _showdown_share(hv, opp_vals):
+    if not opp_vals:
+        return 1.0
+    if hv < max(opp_vals):
+        return 0.0
+    return 1.0 / (1 + sum(v == hv for v in opp_vals))
+
+
+def _sample_joint_ranges(ranges, rng):
+    used = set()
+    holdings = []
+    for r in ranges:
+        a, b = rng.choice(r)
+        if a == b or a in used or b in used:
+            return None
+        used.update((a, b))
+        holdings.append((a, b))
+    return holdings
+
+
 def _equity_vs_ranges(hero, board, opp_ranges, deadline, max_sims=_MC_MAXSIMS):
     if not opp_ranges:
-        return _fallback_equity(hero, board, 1)
+        return 1.0
     if not _HAS_EVAL7:
         return _fallback_equity(hero, board, len(opp_ranges))
 
-    base_block = set(hero) | set(board)
-    board_c = [_CARD_CACHE[c] for c in board if c in _CARD_CACHE]
-    hero_c = [_CARD_CACHE[c] for c in hero if c in _CARD_CACHE]
-    if len(hero_c) != 2:
-        return 0.0
-    need_board = max(0, 5 - len(board))
-    wins = ties = 0.0
-    sims = 0
-    n_ranges = len(opp_ranges)
-    if n_ranges >= 5:
+    known = list(hero) + list(board)
+    if len(hero) != 2 or len(board) not in (0, 3, 4, 5):
+        raise ValueError("Invalid hero or board length")
+    if len(known) != len(set(known)) or any(c not in _CARD_CACHE for c in known):
+        raise ValueError("Invalid or duplicate cards")
+
+    base_block = set(known)
+    hero_c = [_CARD_CACHE[c] for c in hero]
+    board_c = [_CARD_CACHE[c] for c in board]
+    need_board = 5 - len(board)
+    n_opp = len(opp_ranges)
+
+    if n_opp >= 5:
         max_sims = min(max_sims, 650)
-    elif n_ranges >= 3:
+    elif n_opp >= 3:
         max_sims = min(max_sims, 1050)
-    elif len(board) >= 5:
+    elif len(board) == 5:
         max_sims = min(max_sims, 1500)
 
     ranges = []
-    for combos in opp_ranges:
-        filt = [c for c in combos if c[0] not in base_block and c[1] not in base_block]
-        ranges.append(filt if filt else None)
+    for r in opp_ranges:
+        legal = sorted({tuple(sorted(h)) for h in r if len(h) == 2 and h[0] != h[1]
+                        and all(c in _CARD_CACHE for c in h) and not base_block.intersection(h)})
+        if not legal:
+            raise ValueError("Empty opponent range")
+        ranges.append(legal)
 
-    batch = 64 if n_ranges >= 3 else 96
-    while sims < max_sims and time.perf_counter() < deadline:
-        for _ in range(batch):
-            used = set(base_block)
-            opp_cards = []
-            ok = True
-            for filt in ranges:
-                pick = None
-                if filt:
-                    for _try in range(6):
-                        cand = filt[_RNG.randrange(len(filt))]
-                        if cand[0] not in used and cand[1] not in used:
-                            pick = cand
-                            break
-                if pick is None:
-                    avail = [c for c in _FULL_DECK if c not in used]
-                    if len(avail) < 2:
-                        ok = False
-                        break
-                    a, b = _RNG.sample(avail, 2)
-                    pick = (a, b)
-                used.add(pick[0]); used.add(pick[1])
-                opp_cards.append(pick)
-            if not ok:
-                continue
-            avail = [c for c in _FULL_DECK if c not in used]
-            if len(avail) < need_board:
-                continue
-            extra = _RNG.sample(avail, need_board) if need_board else []
-            full_board = board_c + [_CARD_CACHE[x] for x in extra]
-            hv = eval7.evaluate(hero_c + full_board)
-            best = -1
-            for a, b in opp_cards:
-                ov = eval7.evaluate([_CARD_CACHE[a], _CARD_CACHE[b]] + full_board)
-                if ov > best:
-                    best = ov
-            if hv > best:
-                wins += 1.0
-            elif hv == best:
-                ties += 1.0
-            sims += 1
-            if sims >= max_sims or time.perf_counter() >= deadline:
-                break
-    return (wins + 0.5 * ties) / sims if sims else 0.5
+    base_avail = [c for c in _FULL_DECK if c not in base_block]
+    total = 0.0
+    sims = attempts = 0
 
+    while sims < max_sims and attempts < max_sims * 100 and time.perf_counter() < deadline:
+        attempts += 1
+        holdings = _sample_joint_ranges(ranges, _RNG)
+        if holdings is None:
+            continue
+        used = {c for h in holdings for c in h}
+        avail = [c for c in base_avail if c not in used]
+        if len(avail) < need_board:
+            raise ValueError("Insufficient remaining cards")
+        extra = _RNG.sample(avail, need_board) if need_board else []
+        full_board = board_c + [_CARD_CACHE[c] for c in extra]
+        hv = eval7.evaluate(hero_c + full_board)
+        opp_vals = [eval7.evaluate([_CARD_CACHE[a], _CARD_CACHE[b]] + full_board)
+                    for a, b in holdings]
+        total += _showdown_share(hv, opp_vals)
+        sims += 1
 
+    if not sims:
+        raise RuntimeError("No compatible range samples")
+    return total / sims
+    
 def _build_opp_ranges(state, model):
     ranges = []
     blocked = set(state.get("your_cards") or []) | set(state.get("community_cards") or [])
@@ -929,7 +935,8 @@ def decide(game_state: dict) -> dict:
             return _fold_or_check(game_state)
         act = str(action.get("action", "")).lower()
         if act == "raise":
-            return _legal_raise(game_state, action.get("amount", game_state.get("min_raise_to", 0)))
+            return _legal_raise(game_state, action.get("amount", game_state.get("min_raise_to", 0)),
+                                max_stack_fraction=1.0, abs_cap=None)
         if act in ("fold", "check", "call", "all_in"):
             if act == "fold":
                 return _fold_or_check(game_state)
@@ -938,6 +945,7 @@ def decide(game_state: dict) -> dict:
             return {"action": act}
         return _fold_or_check(game_state)
     except Exception:
+        _LOG.exception("Decision failed")
         try:
             return _fold_or_check(game_state)
         except Exception:
