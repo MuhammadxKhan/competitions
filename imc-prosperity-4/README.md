@@ -1,7 +1,7 @@
 # IMC Prosperity 4 — Relative-Value Trading
 
-**Competition:** IMC Prosperity 4, Round 5  
-**Result:** Top 15 globally out of 22,000+ teams *(verify against official results)*  
+**Competition:** IMC Prosperity 4 
+**Result:** Top 15 globally out of 22,000+ teams  
 **Language:** Python
 
 ## Overview
@@ -11,6 +11,8 @@ A cross-sectional relative-value trading strategy developed for IMC Prosperity 4
 The strategy operates across ten product families, each containing five related instruments. Rather than forecasting each instrument independently, it estimates a family-level reference price and applies static instrument-specific adjustments to identify relative price deviations.
 
 Positions are established when these deviations exceed product-specific entry thresholds.
+
+<img width="806" height="468" alt="image" src="https://github.com/user-attachments/assets/bd931e99-6a23-494d-99cc-7ac9c5f30f3e" />
 
 ## Strategy
 
@@ -69,14 +71,5 @@ The strategy relies on sufficiently stable cross-sectional relationships and sta
 
 Its binary position-targeting mechanism does not continuously scale exposure with signal strength. Execution consumes visible liquidity without an explicit fair-value-based price boundary, meaning theoretical signal edge may not survive execution.
 
-The supplied market data does not provide participant-level trade attribution or usable strategy PnL. Consequently, offline execution experiments should not be interpreted as historical realised performance.
 
-## Repository Structure
-
-- `src/trader.py` — Original competition implementation.
-- `docs/strategy_notes.md` — Methodology, calibration assumptions and limitations.
-- `research/round5_analysis.ipynb` — Supporting quantitative analysis.
-- `tests/test_trader.py` — Strategy invariants and implementation tests.
-- 
-<img width="806" height="468" alt="image" src="https://github.com/user-attachments/assets/bd931e99-6a23-494d-99cc-7ac9c5f30f3e" />
 
