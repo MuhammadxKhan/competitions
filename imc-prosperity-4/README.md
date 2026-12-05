@@ -32,7 +32,7 @@ where:
 
 - $$P_{i,t}$$ is the instrument mid-price
 - $$M_{g,t}$$ is the equal-weighted family mid-price
-- $$alpha_i$$ is a static instrument-specific offset
+- $$a_i$$ is a static instrument-specific offset
 - $$r_{i,t}$$ is the relative-value residual
 
 The strategy targets short positions when residuals exceed positive thresholds and long positions when they fall below negative thresholds.
