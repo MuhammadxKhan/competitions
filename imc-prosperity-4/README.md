@@ -1,75 +1,126 @@
-# IMC Prosperity 4 — Relative-Value Trading
+# IMC Prosperity 4 — Algorithmic Trading
 
-**Competition:** IMC Prosperity 4 
-**Result:** Top 15 globally out of 22,000+ teams  
-**Language:** Python
+Python trading strategies developed for IMC Prosperity 4, covering voucher
+trading, inventory-aware market making and cross-sectional relative value.
 
-## Overview
+The repository preserves the original Round 4 and Round 5 competition
+implementations alongside retrospective quantitative research and strategy tests.
 
-A cross-sectional relative-value trading strategy developed for IMC Prosperity 4.
+## Strategies
 
-The strategy operates across ten product families, each containing five related instruments. Rather than forecasting each instrument independently, it estimates a family-level reference price and applies static instrument-specific adjustments to identify relative price deviations.
-
-Positions are established when these deviations exceed product-specific entry thresholds.
-
+| Round | Approach | Implementation |
+|---|---|---|
+| 4 | Voucher time-value trading, directional signals and market making | [r4.py](src/r4.py) |
+| 5 | Cross-sectional relative value across related products | [r5.py](src/r5.py) |
 <img width="806" height="468" alt="image" src="https://github.com/user-attachments/assets/bd931e99-6a23-494d-99cc-7ac9c5f30f3e" />
 
-## Strategy
+## Round 5 — Relative Value
 
-For instrument $$i$$ in family $$g$$, the reference price is:
+The strategy operates across ten product families, each containing five
+related instruments. Rather than forecasting every instrument independently,
+it estimates a family-level reference price and applies instrument-specific
+offsets to identify relative price deviations.
 
-$$
-M_{g,t}=\frac{1}{5}\sum_{j\in g}P_{j,t}
-$$
+For instrument $i$ in family $g$, the family reference is
 
-$$
-FV_{i,t}=M_{g,t}+\alpha_i
-$$
+```math
+M_{g,t} = \frac{1}{5}\sum_{j \in g} P_{j,t}
+```
 
-$$
-r_{i,t}=P_{i,t}-FV_{i,t}
-$$
+The estimated fair value and residual are
 
-where:
+```math
+FV_{i,t} = M_{g,t} + \alpha_i
+```
 
-- $$P_{i,t}$$ is the instrument mid-price
-- $$M_{g,t}$$ is the equal-weighted family mid-price
-- $$a_i$$ is a static instrument-specific offset
-- $$r_{i,t}$$ is the relative-value residual
+```math
+r_{i,t} = P_{i,t} - FV_{i,t}
+```
 
-The strategy targets short positions when residuals exceed positive thresholds and long positions when they fall below negative thresholds.
+where $P_{i,t}$ is the instrument mid-price and $\alpha_i$ is a static
+instrument-specific offset.
 
-Positions are constrained to $$pm 10$$ units per instrument. Existing inventory is retained while the signal remains inside its entry threshold.
+Positions are determined by product-specific thresholds:
 
-## Implementation
+```math
+q_{i,t}^{*} =
+\begin{cases}
+-10, & r_{i,t} > h_i \\
++10, & r_{i,t} < -h_i \\
+q_{i,t}, & \lvert r_{i,t}\rvert \leq h_i
+\end{cases}
+```
 
-- 10 product families and 50 instruments
-- 50 static fair-value offsets
-- 44 actively traded instruments
-- Product-specific residual entry thresholds
-- Family-level order-book validation
-- Position-target execution against visible liquidity
+The implementation retains existing inventory inside the threshold band
+and executes towards the desired position against visible order-book liquidity.
 
-The offsets are centred within each family, preserving the equal-weighted family reference as the average adjusted fair value.
+### Implementation
 
-## Research
+- 50 instruments across 10 product families.
+- 44 actively traded instruments.
+- Static, family-centred fair-value offsets.
+- Product-specific entry thresholds.
+- Family-level order-book validation.
+- Liquidity-constrained execution.
+- Position limits of 10 units per instrument.
 
-Supporting research uses the supplied Round 5 order-book data to investigate:
 
-- Family-level price relationships
-- Residual distributions and stability
-- Calibration and threshold sensitivity
-- Alternative reference-price construction
-- Execution costs and visible liquidity
-- Inventory sizing and exit policies
+## Round 4 — Voucher Trading and Market Making
 
-Alternative implementations are evaluated separately from the original competition submission.
+The Round 4 strategy combines an underlying price reference, voucher
+time-value signals and inventory-adjusted market making.
+
+The underlying reference is
+
+```math
+FV_t = 0.65(5249) + 0.10EMA_{50,t} + 0.25EMA_{500,t}
+```
+
+Voucher time value is estimated as
+
+```math
+TV_t = C_t - \max(S_t-K,0)
+```
+
+For Hydrogel, the market-making reference is adjusted according to inventory:
+
+```math
+FV_t^{adj} = EMA_{250,t} - 0.07q_t
+```
+
+The implementation applies instrument-specific position limits and
+liquidity-constrained execution.
+
+
+## Validation
+
+Supporting research examines:
+
+- Reconstruction and stability of relative-price offsets.
+- Chronological calibration.
+- Residual persistence.
+- Execution costs and visible liquidity.
+- Inventory and family-level exposure.
+
+Regression tests cover position limits, order-book execution,
+signal behaviour, calibration invariants and inventory-aware quoting.
+
+The original competition implementations are unchanged.
+
 
 ## Limitations
 
-The strategy relies on sufficiently stable cross-sectional relationships and static instrument-specific offsets.
+- Relative-price relationships may change between trading regimes.
+- Fixed offsets and thresholds can become stale.
+- Centre-weighted residuals do not guarantee portfolio neutrality.
+- Round 5 position sizing does not scale with signal strength.
+- Round 4 voucher exposure is not explicitly hedged using option Greeks.
+- Snapshot execution cannot reproduce the competition matching engine.
 
-Its binary position-targeting mechanism does not continuously scale exposure with signal strength. Execution consumes visible liquidity without an explicit fair-value-based price boundary, meaning theoretical signal edge may not survive execution.
+See [Strategy Notes](docs/strategy_notes.md) for the methodology and
+additional discussion.
+
+
 
 
 
