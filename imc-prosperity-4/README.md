@@ -30,14 +30,14 @@ $$
 
 where:
 
-- \(P_{i,t}\) is the instrument mid-price
-- \(M_{g,t}\) is the equal-weighted family mid-price
-- \(\alpha_i\) is a static instrument-specific offset
-- \(r_{i,t}\) is the relative-value residual
+- $$P_{i,t}$$ is the instrument mid-price
+- $$M_{g,t}$$ is the equal-weighted family mid-price
+- $$alpha_i$$ is a static instrument-specific offset
+- $$r_{i,t}$$ is the relative-value residual
 
 The strategy targets short positions when residuals exceed positive thresholds and long positions when they fall below negative thresholds.
 
-Positions are constrained to \(\pm 10\) units per instrument. Existing inventory is retained while the signal remains inside its entry threshold.
+Positions are constrained to $$pm 10$$ units per instrument. Existing inventory is retained while the signal remains inside its entry threshold.
 
 ## Implementation
 
