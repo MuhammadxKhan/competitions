@@ -16,17 +16,17 @@ Positions are established when these deviations exceed product-specific entry th
 
 For instrument \(i\) in family \(g\), the reference price is:
 
-\[
+$$
 M_{g,t}=\frac{1}{5}\sum_{j\in g}P_{j,t}
-\]
+$$
 
-\[
+$$
 FV_{i,t}=M_{g,t}+\alpha_i
-\]
+$$
 
-\[
+$$
 r_{i,t}=P_{i,t}-FV_{i,t}
-\]
+$$
 
 where:
 
