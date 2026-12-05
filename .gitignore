@@ -1,0 +1,20 @@
+# Raw competition datasets
+data/round5/*.csv
+data/round5/*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local environments
+.venv/
+venv/
+env/
+
+# OS files
+.DS_Store
+Thumbs.db
