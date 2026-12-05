@@ -1,5 +1,7 @@
 # IMC Prosperity 4 — Algorithmic Trading
 
+**Competition result:** Top 15 globally — IMC Prosperity 4.
+
 Python trading strategies developed for IMC Prosperity 4, covering voucher
 trading, inventory-aware market making and cross-sectional relative value.
 
