@@ -70,14 +70,6 @@ The maintained implementation investigates:
 - Monte Carlo estimation error against exact enumeration.
 - Computational efficiency under restricted simulation budgets.
 
-The original submission's historical performance is reported separately from subsequent implementation changes.
-
-## Repository
-
-- `archive/competition_bot.py` — original 2026 submission, with non-functional comment edits.
-- `src/bot.py` — maintained implementation.
-- `research/benchmark.py` — equity estimation benchmarks.
-- `tests/test_bot.py` — deterministic correctness tests.
 
 ## Reproduction
 
@@ -87,4 +79,4 @@ python -m pytest -q
 python research/benchmark.py
 ```
 
-The agent is an exploitative heuristic policy rather than a solved game-theoretic strategy. Retrospective estimator improvements do not establish improved tournament performance without further match-level evaluation.
+
