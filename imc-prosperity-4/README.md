@@ -114,7 +114,7 @@ The original competition implementations are unchanged.
 
 - Relative-price relationships may change between trading regimes.
 - Fixed offsets and thresholds can become stale.
-- Centre-weighted residuals do not guarantee portfolio neutrality.
+- Family-centred residuals do not guarantee portfolio neutrality.
 - Round 5 position sizing does not scale with signal strength.
 - Round 4 voucher exposure is not explicitly hedged using option Greeks.
 - Snapshot execution cannot reproduce the competition matching engine.
