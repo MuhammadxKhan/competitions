@@ -31,8 +31,8 @@ def load_strategy(name):
     return module
 
 
-r5 = load_strategy("trader")
-r4 = load_strategy("round4")
+r5 = load_strategy("r5")
+r4 = load_strategy("r4")
 
 
 def depth(mid):
