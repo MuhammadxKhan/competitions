@@ -17,7 +17,7 @@ DAYS = (2, 3, 4)
 
 
 def load_constants():
-    tree = ast.parse((ROOT / "src/trader.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "src/r5.py").read_text(encoding="utf-8"))
     wanted = {"PRODUCT_GROUPS", "FAIR_OFFSET", "SIGNAL_THRESHOLD", "POSITION_LIMIT"}
     return {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
             if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
