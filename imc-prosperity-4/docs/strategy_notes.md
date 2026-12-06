@@ -51,7 +51,16 @@ The relative-price relationships are not constant across the supplied days.
 Median lag-one autocorrelation is approximately 0.9995 across the daily
 samples, indicating substantial short-term persistence.
 
-Persistence alone does not establish stationarity or mean reversion.
+The submitted fair-value offsets match the Day 4 mean relative prices. 
+Evaluating these offsets on Day 4 is therefore
+an in-sample calibration diagnostic.
+
+The prior-day experiments exclude future observations from offset
+estimation. However, the submitted thresholds and instrument selection
+are retained, so these experiments do not constitute fully
+out-of-sample strategy evaluations.
+
+All replay results represent simulated execution.
 
 
 ### Execution Model
